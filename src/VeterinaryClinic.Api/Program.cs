@@ -1,10 +1,15 @@
+using System.Reflection;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
+using RabbitMQ.Client;
 using VeterinaryClinic.Api;
 using VeterinaryClinic.Api.Errors;
 using VeterinaryClinic.Api.Filters;
+using VeterinaryClinic.Api.Messaging;
 using VeterinaryClinic.Application;
+using VeterinaryClinic.Contracts.Appointments;
 using VeterinaryClinic.Infrastructure.InMemory;
 using VeterinaryClinic.Infrastructure.PostgreSQL;
 using VeterinaryClinic.ServiceDefaults;
@@ -21,6 +26,15 @@ switch (provider)
     case "PostgreSQL":
         builder.AddPostgreSqlRepositories("clinic");
         builder.Services.AddScoped<WriteTransactionFilter>();
+        if (builder.Configuration.GetConnectionString("rabbitmq") is { } brokerAddress)
+        {
+            builder.Services.AddSingleton<IConnectionFactory>(new ConnectionFactory
+            {
+                Uri = new Uri(brokerAddress),
+                AutomaticRecoveryEnabled = false
+            });
+            builder.Services.AddHostedService<AppointmentConsumer>();
+        }
         break;
     default:
         throw new InvalidOperationException($"Неизвестное хранилище: {provider}.");
@@ -49,7 +63,19 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+{
+    if (context.JsonPropertyInfo?.AttributeProvider is PropertyInfo property
+        && property.Name == nameof(AppointmentRequest.StartsAt)
+        && (property.DeclaringType == typeof(AppointmentRequest) || property.DeclaringType == typeof(AppointmentDto)))
+    {
+        schema.Type = JsonSchemaType.String;
+        schema.Format = null;
+        schema.Examples = ["2027-04-18T10:00:00.123456"];
+    }
+
+    return Task.CompletedTask;
+}));
 
 var app = builder.Build();
 if (provider == "PostgreSQL")

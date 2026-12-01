@@ -48,6 +48,7 @@ internal class VeterinarianRepository(
         return TableLocks.RunAsync(_snapshotLocks, cancellationToken, () =>
         {
             var specialization = GetSpecialization(entity.Specialization.Id);
+            CheckPassportNumber(entity.PassportNumber);
             var stored = new Veterinarian
             {
                 Id = _nextId++,
@@ -73,6 +74,7 @@ internal class VeterinarianRepository(
             }
 
             var specialization = GetSpecialization(entity.Specialization.Id);
+            CheckPassportNumber(entity.PassportNumber, current.Id);
             current.PassportNumber = entity.PassportNumber;
             current.FullName = entity.FullName;
             current.BirthYear = entity.BirthYear;
@@ -120,6 +122,14 @@ internal class VeterinarianRepository(
                 .OrderBy(record => record.Id)
                 .Select(EntitySnapshot.Copy)
                 .ToList());
+    }
+
+    private void CheckPassportNumber(string passportNumber, int? currentId = null)
+    {
+        if (veterinarians.Values.Any(vet => vet.Id != currentId && vet.PassportNumber == passportNumber))
+        {
+            throw new PassportConflictException();
+        }
     }
 
     /// <summary>

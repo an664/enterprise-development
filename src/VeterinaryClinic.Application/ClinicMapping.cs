@@ -89,6 +89,16 @@ internal static class ClinicMapping
     }
 
     /// <summary>
+    /// Формирует DTO из полей списка приёмов.
+    /// </summary>
+    /// <param name="item">Сведения о приёме.</param>
+    /// <returns>DTO приёма.</returns>
+    internal static AppointmentDto ToDto(AppointmentListItem item)
+    {
+        return new(item.Id, item.PetId, item.VeterinarianId, item.StartsAt, item.RoomNumber, item.IsFollowUp);
+    }
+
+    /// <summary>
     /// Формирует DTO для приёма.
     /// </summary>
     /// <param name="entity">Доменная запись.</param>

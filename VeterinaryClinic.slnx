@@ -9,6 +9,7 @@
     <Project Path="src/VeterinaryClinic.Infrastructure.PostgreSQL/VeterinaryClinic.Infrastructure.PostgreSQL.csproj" />
     <Project Path="src/VeterinaryClinic.ServiceDefaults/VeterinaryClinic.ServiceDefaults.csproj" />
     <Project Path="src/VeterinaryClinic.AppHost/VeterinaryClinic.AppHost.csproj" />
+    <Project Path="src/VeterinaryClinic.Generator/VeterinaryClinic.Generator.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/VeterinaryClinic.Tests/VeterinaryClinic.Tests.csproj" />

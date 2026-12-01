@@ -11,13 +11,26 @@ namespace VeterinaryClinic.Infrastructure.PostgreSQL.Repositories;
 internal class AppointmentRepository(ClinicDbContext db)
     : PostgreSqlRepository<Appointment>(db, entity => entity.Id), IAppointmentRepository
 {
+    private const string PetId = "pet_id";
+    private const string VeterinarianId = "veterinarian_id";
+
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Appointment>> GetByPetAsync(int petId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AppointmentListItem>> GetListAsync(CancellationToken cancellationToken)
     {
-        return await Entities.AsNoTracking()
-            .Where(visit => visit.Pet.Id == petId)
-            .OrderBy(visit => visit.Id)
-            .ToListAsync(cancellationToken);
+        return await SelectFields(Entities.OrderBy(visit => visit.Id)).ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<AppointmentListItem?> GetListItemAsync(int id, CancellationToken cancellationToken)
+    {
+        return SelectFields(Entities.Where(visit => visit.Id == id)).SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AppointmentListItem>> GetByPetAsync(int petId, CancellationToken cancellationToken)
+    {
+        var visits = Entities.Where(visit => EF.Property<int>(visit, PetId) == petId).OrderBy(visit => visit.Id);
+        return await SelectFields(visits).ToListAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -28,28 +41,26 @@ internal class AppointmentRepository(ClinicDbContext db)
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Appointment>> GetByVeterinarianAsync(
+    public async Task<IReadOnlyList<AppointmentListItem>> GetByVeterinarianAsync(
         int veterinarianId,
         CancellationToken cancellationToken)
     {
-        return await Entities.AsNoTracking()
-            .Where(visit => visit.Veterinarian.Id == veterinarianId)
-            .OrderBy(visit => visit.Id)
-            .ToListAsync(cancellationToken);
+        var visits = Entities.Where(visit => EF.Property<int>(visit, VeterinarianId) == veterinarianId)
+            .OrderBy(visit => visit.Id);
+        return await SelectFields(visits).ToListAsync(cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Appointment>> GetForPeriodAsync(
+    public async Task<IReadOnlyList<AppointmentListItem>> GetForPeriodAsync(
         DateTime from,
         DateTime to,
         string roomNumber,
         CancellationToken cancellationToken)
     {
-        return await Entities.AsNoTracking()
-            .Where(visit => visit.RoomNumber == roomNumber && visit.StartsAt >= from && visit.StartsAt < to)
+        var visits = Entities.Where(visit => visit.RoomNumber == roomNumber && visit.StartsAt >= from && visit.StartsAt < to)
             .OrderBy(visit => visit.StartsAt)
-            .ThenBy(visit => visit.Id)
-            .ToListAsync(cancellationToken);
+            .ThenBy(visit => visit.Id);
+        return await SelectFields(visits).ToListAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -66,5 +77,16 @@ internal class AppointmentRepository(ClinicDbContext db)
         current.StartsAt = updated.StartsAt;
         current.RoomNumber = updated.RoomNumber;
         current.IsFollowUp = updated.IsFollowUp;
+    }
+
+    private static IQueryable<AppointmentListItem> SelectFields(IQueryable<Appointment> visits)
+    {
+        return visits.Select(visit => new AppointmentListItem(
+            visit.Id,
+            EF.Property<int>(visit, PetId),
+            EF.Property<int>(visit, VeterinarianId),
+            visit.StartsAt,
+            visit.RoomNumber,
+            visit.IsFollowUp));
     }
 }

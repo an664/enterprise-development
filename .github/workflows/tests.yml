@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, lab1, lab2, lab3]
+    branches: [main, lab1, lab2, lab3, lab4]
   pull_request:
 
 permissions:
@@ -19,6 +19,6 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore VeterinaryClinic.slnx
       - name: Set up Aspire
-        run: dnx --yes aspire.cli@13.5.4 -- --nologo setup
+        run: dnx --yes aspire.cli@13.6.5 -- --nologo setup
       - name: Run tests
         run: dotnet test --solution VeterinaryClinic.slnx --configuration Release --no-restore

@@ -26,17 +26,24 @@ public class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExcepti
         CancellationToken cancellationToken)
     {
         var cause = exception.GetBaseException();
-        if (cause is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: ClinicDbContext.AppointmentSlotIndex })
+        if (PostgreSqlErrors.IsAppointmentSlotConflict(cause))
         {
             cause = new AppointmentConflictException();
+        }
+        else if (cause is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: ClinicDbContext.VeterinarianPassportIndex
+        })
+        {
+            cause = new PassportConflictException();
         }
 
         var (status, title) = cause switch
         {
             ValidationException => (400, "Некорректные данные запроса."),
             EntityNotFoundException => (404, "Запись не найдена."),
-            AppointmentConflictException => (409, cause.Message),
+            AppointmentConflictException or PassportConflictException => (409, cause.Message),
             EntityInUseException => (409, "Запись используется другими данными."),
             PostgresException { SqlState: PostgresErrorCodes.RestrictViolation or PostgresErrorCodes.ForeignKeyViolation }
                 when HttpMethods.IsDelete(httpContext.Request.Method) => (409, "Запись используется другими данными."),

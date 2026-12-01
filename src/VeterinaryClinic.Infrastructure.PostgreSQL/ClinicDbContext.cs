@@ -15,6 +15,21 @@ public class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : DbCont
     /// </summary>
     public const string AppointmentSlotIndex = "ux_appointments_room_start";
 
+    /// <summary>
+    /// Имя индекса занятости ветеринара.
+    /// </summary>
+    public const string AppointmentVeterinarianSlotIndex = "ux_appointments_veterinarian_start";
+
+    /// <summary>
+    /// Имя индекса занятости питомца.
+    /// </summary>
+    public const string AppointmentPetSlotIndex = "ux_appointments_pet_start";
+
+    /// <summary>
+    /// Имя уникального индекса паспортов ветеринаров.
+    /// </summary>
+    public const string VeterinarianPassportIndex = "ux_veterinarians_passport_number";
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,6 +43,9 @@ public class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : DbCont
         veterinarians.HasOne(vet => vet.Specialization).WithMany()
             .HasForeignKey("specialization_id").OnDelete(DeleteBehavior.Restrict);
         veterinarians.Navigation(vet => vet.Specialization).AutoInclude();
+        veterinarians.HasIndex(vet => vet.PassportNumber)
+            .IsUnique()
+            .HasDatabaseName(VeterinarianPassportIndex);
 
         var appointments = modelBuilder.Entity<Appointment>();
         appointments.HasOne(visit => visit.Pet).WithMany().HasForeignKey("pet_id").OnDelete(DeleteBehavior.Restrict);
@@ -38,6 +56,12 @@ public class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : DbCont
         appointments.HasIndex(visit => new { visit.RoomNumber, visit.StartsAt })
             .IsUnique()
             .HasDatabaseName(AppointmentSlotIndex);
+        appointments.HasIndex("veterinarian_id", nameof(Appointment.StartsAt))
+            .IsUnique()
+            .HasDatabaseName(AppointmentVeterinarianSlotIndex);
+        appointments.HasIndex("pet_id", nameof(Appointment.StartsAt))
+            .IsUnique()
+            .HasDatabaseName(AppointmentPetSlotIndex);
 
         Seed(modelBuilder);
     }

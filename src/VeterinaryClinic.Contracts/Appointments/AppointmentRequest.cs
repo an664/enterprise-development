@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using VeterinaryClinic.Contracts.Validation;
 
 namespace VeterinaryClinic.Contracts.Appointments;
@@ -11,18 +12,19 @@ public class AppointmentRequest
     /// <summary>
     /// Идентификатор питомца.
     /// </summary>
-    [Range(1, int.MaxValue)]
+    [Range(1, int.MaxValue), JsonNumberHandling(JsonNumberHandling.Strict)]
     public required int PetId { get; init; }
 
     /// <summary>
     /// Идентификатор ветеринара.
     /// </summary>
-    [Range(1, int.MaxValue)]
+    [Range(1, int.MaxValue), JsonNumberHandling(JsonNumberHandling.Strict)]
     public required int VeterinarianId { get; init; }
 
     /// <summary>
-    /// Местные дата и время приёма без смещения UTC. Точность хранения - одна микросекунда.
+    /// Местные дата и время приёма без смещения UTC, до шести знаков долей секунды.
     /// </summary>
+    [JsonConverter(typeof(AppointmentTimeJsonConverter))]
     public required DateTime StartsAt { get; init; }
 
     /// <summary>

@@ -53,13 +53,17 @@ namespace VeterinaryClinic.Infrastructure.PostgreSQL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("pet_id");
-
-                    b.HasIndex("veterinarian_id");
-
                     b.HasIndex("RoomNumber", "StartsAt")
                         .IsUnique()
                         .HasDatabaseName("ux_appointments_room_start");
+
+                    b.HasIndex("pet_id", "StartsAt")
+                        .IsUnique()
+                        .HasDatabaseName("ux_appointments_pet_start");
+
+                    b.HasIndex("veterinarian_id", "StartsAt")
+                        .IsUnique()
+                        .HasDatabaseName("ux_appointments_veterinarian_start");
 
                     b.ToTable("appointments");
 
@@ -685,6 +689,10 @@ namespace VeterinaryClinic.Infrastructure.PostgreSQL.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PassportNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_veterinarians_passport_number");
 
                     b.HasIndex("specialization_id");
 

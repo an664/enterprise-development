@@ -20,12 +20,17 @@ public class ClinicAppFixture : IAsyncLifetime
     /// </summary>
     public string ConnectionString { get; private set; } = null!;
 
+    /// <summary>
+    /// Строка подключения к тестовому RabbitMQ.
+    /// </summary>
+    public string BrokerConnectionString { get; private set; } = null!;
+
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.VeterinaryClinic_AppHost>(
-            ["UseVolumes=false"], timeout.Token);
+            ["UseVolumes=false", "StartGenerator=false"], timeout.Token);
         // Без общего пути Aspire отличает тестовый AppHost по PID и не останавливает его при обычном запуске.
         builder.Configuration["AppHost:FilePath"] = string.Empty;
         _app = await builder.BuildAsync(timeout.Token);
@@ -34,6 +39,8 @@ public class ClinicAppFixture : IAsyncLifetime
         Client = _app.CreateHttpClient("api", "http");
         ConnectionString = await _app.GetConnectionStringAsync("clinic", timeout.Token)
             ?? throw new InvalidOperationException("Aspire не передал строку подключения к тестовой базе.");
+        BrokerConnectionString = await _app.GetConnectionStringAsync("rabbitmq", timeout.Token)
+            ?? throw new InvalidOperationException("Aspire не передал строку подключения к RabbitMQ.");
     }
 
     /// <inheritdoc />

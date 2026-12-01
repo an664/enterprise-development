@@ -103,6 +103,13 @@ public class DocumentationTests
         Assert.Contains(
             appointmentRequest.GetProperty("required").EnumerateArray(),
             value => value.GetString() == "startsAt");
+        var startsAt = appointmentRequest.GetProperty("properties").GetProperty("startsAt");
+        Assert.Equal("string", startsAt.GetProperty("type").GetString());
+        Assert.False(startsAt.TryGetProperty("format", out _));
+        Assert.Equal("2027-04-18T10:00:00.123456", startsAt.GetProperty("examples")[0].GetString());
+        var responseStartsAt = schemas.GetProperty("AppointmentDto").GetProperty("properties").GetProperty("startsAt");
+        Assert.Equal("string", responseStartsAt.GetProperty("type").GetString());
+        Assert.False(responseStartsAt.TryGetProperty("format", out _));
     }
 
     /// <summary>

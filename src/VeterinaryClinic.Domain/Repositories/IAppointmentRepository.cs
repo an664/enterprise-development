@@ -8,12 +8,27 @@ namespace VeterinaryClinic.Domain.Repositories;
 public interface IAppointmentRepository : IRepository<Appointment>
 {
     /// <summary>
+    /// Возвращает поля списка приёмов без загрузки связанных записей.
+    /// </summary>
+    /// <param name="cancellationToken">Сигнал отмены запроса.</param>
+    /// <returns>Приёмы в порядке идентификаторов.</returns>
+    public Task<IReadOnlyList<AppointmentListItem>> GetListAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Находит поля приёма без загрузки связанных записей.
+    /// </summary>
+    /// <param name="id">Идентификатор приёма.</param>
+    /// <param name="cancellationToken">Сигнал отмены запроса.</param>
+    /// <returns>Поля приёма или null.</returns>
+    public Task<AppointmentListItem?> GetListItemAsync(int id, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Приёмы питомца.
     /// </summary>
     /// <param name="petId">Идентификатор питомца.</param>
     /// <param name="cancellationToken">Сигнал отмены запроса.</param>
     /// <returns>Результат выборки.</returns>
-    public Task<IReadOnlyList<Appointment>> GetByPetAsync(int petId, CancellationToken cancellationToken);
+    public Task<IReadOnlyList<AppointmentListItem>> GetByPetAsync(int petId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Проверяет, был ли у питомца приём раньше указанной даты.
@@ -30,7 +45,7 @@ public interface IAppointmentRepository : IRepository<Appointment>
     /// <param name="veterinarianId">Идентификатор ветеринара.</param>
     /// <param name="cancellationToken">Сигнал отмены запроса.</param>
     /// <returns>Результат выборки.</returns>
-    public Task<IReadOnlyList<Appointment>> GetByVeterinarianAsync(
+    public Task<IReadOnlyList<AppointmentListItem>> GetByVeterinarianAsync(
         int veterinarianId,
         CancellationToken cancellationToken);
 
@@ -42,7 +57,7 @@ public interface IAppointmentRepository : IRepository<Appointment>
     /// <param name="roomNumber">Номер кабинета.</param>
     /// <param name="cancellationToken">Сигнал отмены запроса.</param>
     /// <returns>Результат выборки.</returns>
-    public Task<IReadOnlyList<Appointment>> GetForPeriodAsync(
+    public Task<IReadOnlyList<AppointmentListItem>> GetForPeriodAsync(
         DateTime from,
         DateTime to,
         string roomNumber,

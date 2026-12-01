@@ -26,7 +26,7 @@ public class AppointmentService(
     public async Task<IReadOnlyList<AppointmentDto>> GetAllAsync(CancellationToken cancellationToken)
     {
         logger.LogDebug("Чтение списка приёмов");
-        var records = await repository.GetAllAsync(cancellationToken);
+        var records = await repository.GetListAsync(cancellationToken);
         return [.. records.Select(ClinicMapping.ToDto)];
     }
 
@@ -34,7 +34,9 @@ public class AppointmentService(
     public async Task<AppointmentDto> GetByIdAsync(int id, CancellationToken cancellationToken)
     {
         logger.LogDebug("Чтение приёма {Id}", id);
-        return ClinicMapping.ToDto(await FindAsync(id, cancellationToken));
+        var record = await repository.GetListItemAsync(id, cancellationToken)
+            ?? throw new EntityNotFoundException("Запись приёма не найдена.");
+        return ClinicMapping.ToDto(record);
     }
 
     /// <inheritdoc />

@@ -9,7 +9,7 @@ namespace VeterinaryClinic.IntegrationTests;
 /// Проверяет API на базе PostgreSQL, созданной при запуске AppHost.
 /// </summary>
 /// <param name="clinic">API и база данных тестовой клиники.</param>
-public class PostgresApiTests(ClinicAppFixture clinic) : IClassFixture<ClinicAppFixture>
+public partial class PostgresApiTests(ClinicAppFixture clinic) : IClassFixture<ClinicAppFixture>
 {
     /// <summary>
     /// Проверяет фильтрацию и порядок результатов на исходных данных миграций.
@@ -173,5 +173,73 @@ public class PostgresApiTests(ClinicAppFixture clinic) : IClassFixture<ClinicApp
             "/api/analytics/follow-up-count?breedId=1", TestContext.Current.CancellationToken);
 
         Assert.Equal(4, result.GetProperty("count").GetInt32());
+    }
+
+    /// <summary>
+    /// Проверяет, что врач и питомец не могут быть одновременно в разных кабинетах.
+    /// </summary>
+    [Fact]
+    public async Task AppointmentSlots_RejectConflictsForVeterinarianAndPet()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var appointment = new
+        {
+            PetId = 1,
+            VeterinarianId = 1,
+            RoomNumber = "501",
+            StartsAt = new DateTime(2028, 4, 19, 10, 0, 0)
+        };
+        var veterinarianConflict = appointment with { PetId = 2, RoomNumber = "502" };
+        var petConflict = appointment with { VeterinarianId = 2, RoomNumber = "503" };
+
+        using var created = await clinic.Client.PostAsJsonAsync("/api/appointments", appointment, token);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var saved = await created.Content.ReadFromJsonAsync<JsonElement>(token);
+        var id = saved.GetProperty("id").GetInt32();
+        var appointments = await clinic.Client.GetFromJsonAsync<JsonElement[]>("/api/appointments", token);
+        Assert.NotNull(appointments);
+        var listed = Assert.Single(appointments, visit => visit.GetProperty("id").GetInt32() == id);
+        Assert.Equal(appointment.PetId, listed.GetProperty("petId").GetInt32());
+        Assert.Equal(appointment.VeterinarianId, listed.GetProperty("veterinarianId").GetInt32());
+
+        using var sameVeterinarian = await clinic.Client.PostAsJsonAsync("/api/appointments", veterinarianConflict, token);
+        Assert.Equal(HttpStatusCode.Conflict, sameVeterinarian.StatusCode);
+        using var samePet = await clinic.Client.PostAsJsonAsync("/api/appointments", petConflict, token);
+        Assert.Equal(HttpStatusCode.Conflict, samePet.StatusCode);
+
+        using var deleted = await clinic.Client.DeleteAsync(created.Headers.Location, token);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+    }
+
+    /// <summary>
+    /// Проверяет, что номер паспорта уникален при создании и изменении ветеринара.
+    /// </summary>
+    [Fact]
+    public async Task VeterinarianPassport_RejectsDuplicatesOnCreateAndUpdate()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var veterinarian = new
+        {
+            PassportNumber = "ТЕСТ-000011",
+            FullName = "Новый ветеринар",
+            BirthYear = 1988,
+            SpecializationId = 1,
+            ExperienceYears = 10
+        };
+        var duplicate = veterinarian with { PassportNumber = "ТЕСТ-000001" };
+
+        using var existingPassport = await clinic.Client.PostAsJsonAsync("/api/veterinarians", duplicate, token);
+        Assert.Equal(HttpStatusCode.Conflict, existingPassport.StatusCode);
+        using var created = await clinic.Client.PostAsJsonAsync("/api/veterinarians", veterinarian, token);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var update = await clinic.Client.PutAsJsonAsync(created.Headers.Location, duplicate, token);
+        Assert.Equal(HttpStatusCode.Conflict, update.StatusCode);
+        var saved = await clinic.Client.GetFromJsonAsync<JsonElement>(created.Headers.Location, token);
+        Assert.Equal(veterinarian.PassportNumber, saved.GetProperty("passportNumber").GetString());
+
+        using var deleted = await clinic.Client.DeleteAsync(created.Headers.Location, token);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
     }
 }

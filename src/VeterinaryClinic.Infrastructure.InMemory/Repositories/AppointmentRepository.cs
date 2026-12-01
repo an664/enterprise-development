@@ -40,6 +40,22 @@ internal class AppointmentRepository(
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<AppointmentListItem>> GetListAsync(CancellationToken cancellationToken)
+    {
+        return TableLocks.RunAsync<IReadOnlyList<AppointmentListItem>>([locks.Appointments], cancellationToken, () =>
+            appointments.Values.OrderBy(visit => visit.Id)
+                .Select(ToListItem)
+                .ToList());
+    }
+
+    /// <inheritdoc />
+    public Task<AppointmentListItem?> GetListItemAsync(int id, CancellationToken cancellationToken)
+    {
+        return TableLocks.RunAsync<AppointmentListItem?>([locks.Appointments], cancellationToken, () =>
+            appointments.TryGetValue(id, out var record) ? ToListItem(record) : null);
+    }
+
+    /// <inheritdoc />
     public Task<Appointment?> GetByIdAsync(int id, CancellationToken cancellationToken)
     {
         return TableLocks.RunAsync<Appointment?>(_snapshotLocks, cancellationToken, () =>
@@ -94,13 +110,13 @@ internal class AppointmentRepository(
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<Appointment>> GetByPetAsync(int petId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<AppointmentListItem>> GetByPetAsync(int petId, CancellationToken cancellationToken)
     {
-        return TableLocks.RunAsync<IReadOnlyList<Appointment>>(_snapshotLocks, cancellationToken, () =>
+        return TableLocks.RunAsync<IReadOnlyList<AppointmentListItem>>([locks.Appointments], cancellationToken, () =>
             appointments.Values
                 .Where(visit => visit.Pet.Id == petId)
                 .OrderBy(record => record.Id)
-                .Select(EntitySnapshot.Copy)
+                .Select(ToListItem)
                 .ToList());
     }
 
@@ -113,31 +129,31 @@ internal class AppointmentRepository(
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<Appointment>> GetByVeterinarianAsync(
+    public Task<IReadOnlyList<AppointmentListItem>> GetByVeterinarianAsync(
         int veterinarianId,
         CancellationToken cancellationToken)
     {
-        return TableLocks.RunAsync<IReadOnlyList<Appointment>>(_snapshotLocks, cancellationToken, () =>
+        return TableLocks.RunAsync<IReadOnlyList<AppointmentListItem>>([locks.Appointments], cancellationToken, () =>
             appointments.Values
                 .Where(visit => visit.Veterinarian.Id == veterinarianId)
                 .OrderBy(record => record.Id)
-                .Select(EntitySnapshot.Copy)
+                .Select(ToListItem)
                 .ToList());
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<Appointment>> GetForPeriodAsync(
+    public Task<IReadOnlyList<AppointmentListItem>> GetForPeriodAsync(
         DateTime from,
         DateTime to,
         string roomNumber,
         CancellationToken cancellationToken)
     {
-        return TableLocks.RunAsync<IReadOnlyList<Appointment>>(_snapshotLocks, cancellationToken, () =>
+        return TableLocks.RunAsync<IReadOnlyList<AppointmentListItem>>([locks.Appointments], cancellationToken, () =>
             appointments.Values
                 .Where(visit => visit.StartsAt >= from && visit.StartsAt < to && visit.RoomNumber == roomNumber)
                 .OrderBy(visit => visit.StartsAt)
                 .ThenBy(visit => visit.Id)
-                .Select(EntitySnapshot.Copy)
+                .Select(ToListItem)
                 .ToList());
     }
 
@@ -148,8 +164,13 @@ internal class AppointmentRepository(
             appointments.Values.Count(visit => visit.IsFollowUp && visit.Pet.Breed.Id == breedId));
     }
 
+    private static AppointmentListItem ToListItem(Appointment visit)
+    {
+        return new(visit.Id, visit.Pet.Id, visit.Veterinarian.Id, visit.StartsAt, visit.RoomNumber, visit.IsFollowUp);
+    }
+
     /// <summary>
-    /// Проверяет дату и доступность кабинета, возвращает питомца и ветеринара из хранилища.
+    /// Проверяет дату и занятость кабинета, врача и питомца, возвращает связанные записи.
     /// </summary>
     private (Pet Pet, Veterinarian Veterinarian) ValidateAppointment(Appointment entity, int? currentId = null)
     {
@@ -163,8 +184,10 @@ internal class AppointmentRepository(
         }
 
         if (appointments.Values.Any(other => other.Id != currentId
-            && other.RoomNumber == entity.RoomNumber
-            && other.StartsAt == entity.StartsAt))
+            && other.StartsAt == entity.StartsAt
+            && (other.RoomNumber == entity.RoomNumber
+                || other.Veterinarian.Id == veterinarian.Id
+                || other.Pet.Id == pet.Id)))
         {
             throw new AppointmentConflictException();
         }

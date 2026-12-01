@@ -264,6 +264,39 @@ public class ErrorTests
         {
             "petId": 1,
             "veterinarianId": 1,
+            "roomNumber": "302",
+            "startsAt": "2027-04-18"
+        }
+        """,
+        HttpStatusCode.BadRequest)]
+    [InlineData(
+        "appointments",
+        """
+        {
+            "petId": 1,
+            "veterinarianId": 1,
+            "roomNumber": "302",
+            "startsAt": "2027-04-18T10:00:00.12345600"
+        }
+        """,
+        HttpStatusCode.BadRequest)]
+    [InlineData(
+        "appointments",
+        """
+        {
+            "petId": 1,
+            "veterinarianId": 1,
+            "roomNumber": "302",
+            "startsAt": "2027-04-18T10:00:00.00000001"
+        }
+        """,
+        HttpStatusCode.BadRequest)]
+    [InlineData(
+        "appointments",
+        """
+        {
+            "petId": 1,
+            "veterinarianId": 1,
             "roomNumber": "101А"
         }
         """,

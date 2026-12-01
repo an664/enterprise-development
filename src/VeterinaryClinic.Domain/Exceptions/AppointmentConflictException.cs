@@ -1,6 +1,7 @@
 namespace VeterinaryClinic.Domain.Exceptions;
 
 /// <summary>
-/// Кабинет занят другим приёмом в указанное время.
+/// Кабинет, ветеринар или питомец занят другим приёмом в указанное время.
 /// </summary>
-public class AppointmentConflictException() : Exception("На это время в кабинете уже назначен приём.");
+public class AppointmentConflictException()
+    : Exception("Кабинет, ветеринар или питомец уже занят на это время.");

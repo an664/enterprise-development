@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using static VeterinaryClinic.Api.Tests.ClinicApiFactory;
 
@@ -333,5 +334,63 @@ public class CrudTests
             Assert.Equal(property.Value.ValueKind, actualValue.ValueKind);
             Assert.Equal(property.Value.ToString(), actualValue.ToString());
         }
+    }
+
+    /// <summary>
+    /// Проверяет, что врач и питомец не могут быть одновременно в разных кабинетах.
+    /// </summary>
+    [Fact]
+    public async Task AppointmentSlots_RejectConflictsForVeterinarianAndPet()
+    {
+        await using var factory = new ClinicApiFactory();
+        using var client = factory.CreateClient();
+        var token = TestContext.Current.CancellationToken;
+        var appointment = new
+        {
+            PetId = 1,
+            VeterinarianId = 1,
+            RoomNumber = "501",
+            StartsAt = new DateTime(2028, 4, 19, 10, 0, 0)
+        };
+        var veterinarianConflict = appointment with { PetId = 2, RoomNumber = "502" };
+        var petConflict = appointment with { VeterinarianId = 2, RoomNumber = "503" };
+
+        using var created = await client.PostAsJsonAsync("/api/appointments", appointment, token);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var sameVeterinarian = await client.PostAsJsonAsync("/api/appointments", veterinarianConflict, token);
+        Assert.Equal(HttpStatusCode.Conflict, sameVeterinarian.StatusCode);
+        using var samePet = await client.PostAsJsonAsync("/api/appointments", petConflict, token);
+        Assert.Equal(HttpStatusCode.Conflict, samePet.StatusCode);
+    }
+
+    /// <summary>
+    /// Проверяет, что номер паспорта уникален при создании и изменении ветеринара.
+    /// </summary>
+    [Fact]
+    public async Task VeterinarianPassport_RejectsDuplicatesOnCreateAndUpdate()
+    {
+        await using var factory = new ClinicApiFactory();
+        using var client = factory.CreateClient();
+        var token = TestContext.Current.CancellationToken;
+        var veterinarian = new
+        {
+            PassportNumber = "ТЕСТ-000011",
+            FullName = "Новый ветеринар",
+            BirthYear = 1988,
+            SpecializationId = 1,
+            ExperienceYears = 10
+        };
+        var duplicate = veterinarian with { PassportNumber = "ТЕСТ-000001" };
+
+        using var existingPassport = await client.PostAsJsonAsync("/api/veterinarians", duplicate, token);
+        Assert.Equal(HttpStatusCode.Conflict, existingPassport.StatusCode);
+        using var created = await client.PostAsJsonAsync("/api/veterinarians", veterinarian, token);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var update = await client.PutAsJsonAsync(created.Headers.Location, duplicate, token);
+        Assert.Equal(HttpStatusCode.Conflict, update.StatusCode);
+        var saved = await client.GetFromJsonAsync<JsonElement>(created.Headers.Location, token);
+        Assert.Equal(veterinarian.PassportNumber, saved.GetProperty("passportNumber").GetString());
     }
 }
